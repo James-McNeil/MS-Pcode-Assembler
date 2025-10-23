@@ -4,23 +4,24 @@ from typing import TypeVar
 from uuid import UUID
 
 
-T = TypeVar('T', bound='ModuleCache')
+T = TypeVar("T", bound="ModuleCache")
 
 
-class ModuleCache():
+class ModuleCache:
 
-    def __init__(self: T, version: int, project_cookie: int,
-                 syskind: int = 2, signature: int = 0) -> None:
+    def __init__(
+        self: T, version: int, project_cookie: int, syskind: int = 2, signature: int = 0
+    ) -> None:
         self.version = version
         self.header = CacheHeader(self, project_cookie, syskind, signature)
-        self.rfff_value = b'\x00' * 5
+        self.rfff_value = b"\x00" * 5
         self.zeroes = 58
-        self.clear_self()
+        self.clear_instance_variables()
 
     def get_vba_version(self: T) -> int:
-        '''
+        """
         Where is this used?
-        '''
+        """
         if self.version >= 0x6B:
             if self.version >= 0x97:
                 return 7
@@ -34,9 +35,9 @@ class ModuleCache():
 
     def clear_variables(self: T) -> None:
         self.header.clear_variables()
-        self.clear_self()
+        self.clear_instance_variables()
 
-    def clear_self(self: T) -> None:
+    def clear_instance_variables(self: T) -> None:
         self.module_cookie = 0
         self.misc = []
         zero_guid = UUID(int=0x0)
@@ -45,17 +46,17 @@ class ModuleCache():
         self.guids1 = [zero_guid, zero_guid, zero_guid]
         self.guids_extra = []
         self.guids2 = [zero_guid, zero_guid]
-        self.declaration_table = b''
-        self.indirect_table = b''
-        self.object_table = b''
+        self.declaration_table = b""
+        self.indirect_table = b""
+        self.object_table = b""
         self.df_data = []
         self.pcode = struct.pack("<iI", -1, 0x78)
-        self.pcode_dir = b''
+        self.pcode_dir = b""
         self.rfff_data = []
-        self.f_data = b''
+        self.f_data = b""
 
     def to_bytes(self: T) -> bytes:
-        ca = b'\x01'
+        ca = b"\x01"
         ca += self.header.to_bytes()
         ca += self.declaration_table_section()
         ca += self.guid_section()
@@ -66,7 +67,7 @@ class ModuleCache():
         ca += self.f_section()
         ca += self.rff_section()
         ca += self.df_section()
-        ca += b'\x00' * self.zeroes
+        ca += b"\x00" * self.zeroes
         ca += self._create_pcode()
         return ca
 
@@ -83,8 +84,9 @@ class ModuleCache():
         ca += len(self.guids_extra).to_bytes(4, "little")
         for guid in self.guids_extra:
             ca += guid.bytes_le
-        ca += struct.pack("<IIIIiiHIiIB", 0x10, 3, 5, 7, -1, -1, 0x0101,
-                          8, -1, 0x78, misc[1])
+        ca += struct.pack(
+            "<IIIIiiHIiIB", 0x10, 3, 5, 7, -1, -1, 0x0101, 8, -1, 0x78, misc[1]
+        )
         for guid in self.guids2:
             ca += guid.bytes_le
         ca += struct.pack("<hI", -1, 0)
@@ -92,9 +94,25 @@ class ModuleCache():
 
     def four_five_section(self: T) -> bytes:
         misc = self.misc[1]
-        return (struct.pack("<IihIhIhHIHhIH", 0x454D, -1, -1, 0, -1,
-                            0, -1, 0x0101, 0, 0xDF, -1, 0, misc)
-                + b'\xFF' * 0x80)
+        return (
+            struct.pack(
+                "<IihIhIhHIHhIH",
+                0x454D,
+                -1,
+                -1,
+                0,
+                -1,
+                0,
+                -1,
+                0x0101,
+                0,
+                0xDF,
+                -1,
+                0,
+                misc,
+            )
+            + b"\xff" * 0x80
+        )
 
     def object_table_section(self: T) -> bytes:
         ca = struct.pack("<I", len(self.object_table)) + self.object_table
@@ -114,38 +132,41 @@ class ModuleCache():
         return ca
 
     def indirect_table_section(self: T) -> bytes:
-        return (struct.pack("<I", len(self.indirect_table))
-                + self.indirect_table)
+        return struct.pack("<I", len(self.indirect_table)) + self.indirect_table
 
     def f_section(self: T) -> bytes:
         misc = self.misc[3]
-        if self.f_data == b'':
+        if self.f_data == b"":
             ca = struct.pack("<HhHH", 0, -1, 0, misc[0])
-            fo = ("00 00 00 00 00 00 00 00"
-                  "FF FF FF FF FF FF FF FF FF FF FF FF", misc[1],
-                  "FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF",
-                  "FF FF FF FF", misc[1], "FF FF FF FF FF FF FF FF",
-                  "FF FF FF FF FF FF FF FF FF FF FF FF 00 00 00 00",
-                  "00 00 00 00 FF FF 00 00 FF FF FF FF FF FF 00 00",
-                  "00 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF",
-                  "FF FF FF FF FF FF FF FF FF FF 00 00 FF FF FF FF",
-                  "FF FF")
+            fo = (
+                "00 00 00 00 00 00 00 00" "FF FF FF FF FF FF FF FF FF FF FF FF",
+                misc[1],
+                "FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF",
+                "FF FF FF FF",
+                misc[1],
+                "FF FF FF FF FF FF FF FF",
+                "FF FF FF FF FF FF FF FF FF FF FF FF 00 00 00 00",
+                "00 00 00 00 FF FF 00 00 FF FF FF FF FF FF 00 00",
+                "00 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF",
+                "FF FF FF FF FF FF FF FF FF FF 00 00 FF FF FF FF",
+                "FF FF",
+            )
             ca += bytes.fromhex(" ".join(fo))
         else:
             ca = self.f_data
         return ca
 
     def rff_section(self: T) -> bytes:
-        rfff_string = b''
+        rfff_string = b""
         for rfff in self.rfff_data:
             str16 = bytes(rfff, "utf_16_le")
             size = len(str16).to_bytes(2, "little")
-            rfff_string += b'\x01' + size + str16
-        return self.rfff_value + b'\x00' + rfff_string + b'\xDF'
+            rfff_string += b"\x01" + size + str16
+        return self.rfff_value + b"\x00" + rfff_string + b"\xdf"
 
     def df_section(self: T) -> bytes:
         df_count = len(self.df_data)
-        df_string = b''
+        df_string = b""
         if df_count > 0:
             df_string = (0).to_bytes(4, "little")
             for df in self.df_data:
@@ -171,8 +192,7 @@ class ModuleCache():
         the offset for the byte that follows the UTF-16 GUiD
         """
         guid_len = 2 if len(self.guid) == 0 else 6 + len(self.guid) * 76
-        return (self.object_table_offset() + 4 + len(self.object_table)
-                + 8 + guid_len)
+        return self.object_table_offset() + 4 + len(self.object_table) + 8 + guid_len
 
     def rfff_offset(self: T) -> int:
         return self.id_table_offset() + 4 + len(self.indirect_table) + 0x8E
@@ -197,8 +217,7 @@ class ModuleCache():
             return self.rfff_offset() + 7
 
     def end_offset(self: T) -> int:
-        return (self.magic_offset() + 0x3C + 16 + len(self.pcode)
-                + len(self.pcode_dir))
+        return self.magic_offset() + 0x3C + 16 + len(self.pcode) + len(self.pcode_dir)
 
     def _create_pcode(self: T) -> bytes:
         num = len(self.pcode_dir) // 12

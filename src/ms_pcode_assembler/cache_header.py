@@ -1,7 +1,9 @@
 from __future__ import annotations
 import struct
-import ms_pcode_assembler.module_cache as mc
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
+
+if TYPE_CHECKING:
+    from ms_pcode_assembler.module_cache import ModuleCache
 
 
 T = TypeVar('T', bound='CacheHeader')
@@ -9,7 +11,7 @@ T = TypeVar('T', bound='CacheHeader')
 
 class CacheHeader():
 
-    def __init__(self: T, cache: mc.ModuleCache, project_cookie: int,
+    def __init__(self: T, cache: "ModuleCache", project_cookie: int,
                  syskind: int = 2, signature: int = 0) -> None:
         self._cache = cache
         self._project_cookie = project_cookie
@@ -21,10 +23,8 @@ class CacheHeader():
         self.data2 = 0
         self.data3 = 0
         self.data4 = 0
-
-    def to_bytes(self: T) -> bytes:
         cache = self._cache
-        mc = cache.module_cookie
+        module_cookie = cache.module_cookie
         pc = self._project_cookie
         dfo = cache.df_offset()
         ito = cache.id_table_offset()
@@ -37,5 +37,7 @@ class CacheHeader():
         return struct.pack("<BHBIII IiII IIHHHh IIHhH",
                            22, self._signature, self.data1, dfo, rfo, ffo,
                            ito, sdo, magic_ofs, edo,
+                           d2, 1, pc, module_cookie, 0, -1,
+                           self.data3, self.data4, 0xB6, -1, 0x0101)
                            d2, 1, pc, mc, 0, -1,
                            self.data3, self.data4, 0xB6, -1, 0x0101)
